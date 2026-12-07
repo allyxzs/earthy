@@ -1,0 +1,1 @@
+# Earthy usa apenas a biblioteca padrão do Python.
