@@ -1,56 +1,87 @@
 <div align="center">
   <img src="assets/earthy-logo.png" width="110" alt="Logo Earthy: planeta azul e verde com uma folha">
-  <h1>Earthy</h1>
-  <p><strong>Pequenos encontros. Um planeta inteiro.</strong><br>Seu diário pessoal para registrar a natureza ao redor.</p>
-  <p>
-    <img src="https://img.shields.io/badge/Python-3.10%2B-8dbd8e?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+">
-    <img src="https://img.shields.io/badge/Tkinter-desktop-274d40?style=for-the-badge" alt="Aplicativo desktop Tkinter">
-    <img src="https://img.shields.io/badge/SQLite-local-f1cd79?style=for-the-badge" alt="Banco local SQLite">
-    <img src="https://img.shields.io/badge/licença-MIT-8bc8c0?style=for-the-badge" alt="Licença MIT">
-  </p>
+  <h1>Earthy 2.0 🌱</h1>
+  <p><strong>Pequenos encontros. Um planeta inteiro.</strong><br>Um diário pessoal para observar, lembrar e redescobrir a natureza.</p>
+  <p><img src="https://img.shields.io/badge/Python-3.10%2B-8dbd8e?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+"> <img src="https://img.shields.io/badge/Tkinter-desktop-274d40?style=for-the-badge" alt="Tkinter"> <img src="https://img.shields.io/badge/SQLite-local-f1cd79?style=for-the-badge" alt="SQLite"> <img src="https://img.shields.io/badge/versão-2.0.0-8bc8c0?style=for-the-badge" alt="Versão 2.0.0"></p>
 </div>
 
-<p align="center"><img src="assets/earthy-preview.png" alt="Prévia do caderno de campo Earthy" width="100%"></p>
+![Prévia ilustrativa do caderno de campo Earthy](assets/earthy-preview.png)
 
-## A natureza está mais perto do que parece
+O **Earthy** ajuda você a registrar plantas, animais, fungos, água, clima e paisagens encontrados pelo caminho. Cada observação pode ter data, habitat, lugar, coordenadas e notas. Tudo fica guardado no seu próprio computador.
 
-O **Earthy** transforma uma caminhada, uma visita ao parque ou um instante à beira d'água em um caderno de campo pessoal. Registre plantas, animais, fungos, água, clima e paisagens; anote o habitat e o lugar; e acompanhe os encontros que fazem parte da sua relação com o planeta.
+## O que chegou na atualização 2.0
 
-<p align="center"><img src="assets/earthy-record-form.png" alt="Tela para registrar uma observação no Earthy" width="80%"></p>
-
-<p align="center"><img src="assets/earthy-demo.gif" alt="Demonstração animada do formulário de observação Earthy" width="70%"></p>
-
-## Um diário para o mundo vivo
-
-| Recurso | Como funciona |
+| Novidade | O que você pode fazer |
 | --- | --- |
-| Registro de campo | Salva nome ou descrição, categoria, habitat, data, local e notas. |
-| Coordenadas opcionais | Anota latitude e longitude quando você quiser guardar um ponto de referência. |
-| Pulso do lugar | Resume o total de registros, nomes diferentes e habitats observados. |
-| Busca e filtros | Encontra observações por nome, categoria, habitat, lugar ou texto das notas. |
-| Exportação CSV | Leva o caderno para uma planilha quando você quiser. |
-| Armazenamento local | O diário usa SQLite no seu computador; o app não envia dados para serviços externos. |
+| **Atlas de encontros** | Ver em uma grade latitude/longitude todos os registros com coordenadas e clicar em cada ponto para ler os detalhes. |
+| **Descobertas** | Ver a quantidade de favoritos, registros por mês e habitats mais visitados. |
+| **Favoritos** | Marcar observações com uma estrela e filtrar o caderno para mostrar apenas as favoritas. |
+| **Backup JSON** | Salvar observações completas, incluindo coordenadas, notas e favoritos, em um arquivo portátil. |
+| **Restauração JSON** | Importar registros de um backup 2.0, ignorando os que já existem sem apagar o caderno atual. |
+| **Banco preparado** | Migração automática da coluna de favoritos e índices para datas e categorias. |
+
+### Atlas e descobertas
+
+![Prévia ilustrativa do atlas de coordenadas](assets/earthy-atlas-v2.svg)
+
+![Prévia ilustrativa das descobertas por mês e habitat](assets/earthy-discoveries-v2.svg)
+
+O atlas usa uma **projeção esquemática** de latitude e longitude com grade de coordenadas; ele não desenha costas, estradas nem mapas cartográficos. Uma observação só aparece ali quando latitude e longitude foram informadas juntas.
+
+### Registro de campo
+
+![Prévia ilustrativa do formulário de observação](assets/earthy-record-form.png)
+
+![GIF ilustrativo do formulário de observação Earthy](assets/earthy-demo.gif)
+
+## O diário em detalhes
+
+- **Registros:** nome ou descrição, categoria, habitat, data, local, latitude/longitude opcionais e notas.
+- **Busca:** consulta nome, habitat, lugar e notas; o filtro por categoria pode ser combinado com “Só favoritos”.
+- **Pulso do lugar:** total de registros, nomes diferentes, habitats e categorias mais observadas.
+- **CSV:** exporta a coleção completa para planilhas.
+- **JSON:** faz backup completo e restaura dados entre computadores com validação prévia.
+- **Armazenamento local:** usa SQLite e não exige conta nem servidor.
 
 ## Comece seu caderno
 
-Requer **Python 3.10 ou superior** e Tkinter. O Earthy usa apenas a biblioteca padrão do Python.
+Requer **Python 3.10 ou superior** com Tkinter. O projeto usa apenas a biblioteca padrão do Python.
 
 ```bash
 python main.py
 ```
 
-No Linux, instale o pacote `python3-tk` se Tkinter não estiver presente na sua instalação do Python. No Windows, você também pode iniciar com `run.bat`; no macOS ou Linux, use `./run.sh`.
+No Linux, talvez seja necessário instalar `python3-tk`. No Windows, `run.bat` também inicia o programa; no macOS e Linux, use `./run.sh`. O banco fica em `~/.earthy/observations.sqlite3` e é criado na primeira abertura.
 
-O caderno é criado em `~/.earthy/observations.sqlite3`. A primeira abertura começa vazia. Para adicionar um encontro, use **Nova observação**; selecione uma linha para editar ou remover, ou use **Exportar CSV** para criar uma cópia da coleção.
+### Fluxo de uso
 
-## Por que Python
+1. Clique em **Nova observação** e registre o que encontrou.
+2. Se informar coordenadas, abra **Atlas** para localizar o ponto na grade.
+3. Selecione uma linha e use **♡ Favorito** para destacá-la; combine os filtros conforme quiser.
+4. Abra **Descobertas** para acompanhar meses e habitats.
+5. Use **Backup JSON** para guardar uma cópia completa e **Restaurar JSON** para acrescentar registros de outro caderno.
 
-Python com Tkinter e SQLite oferece uma experiência desktop simples e multiplataforma, com acesso local e persistência confiável, sem exigir servidor, conta ou dependências externas para começar.
+## Seus dados na atualização
 
-## A família Sunny
+Ao abrir a versão 2.0, o Earthy adiciona a coluna `is_favorite` ao banco existente, com valor inicial `0` para os registros antigos. A migração preserva as observações já salvas. O backup JSON usa `format: earthy-backup` e `version: 2`; arquivos incompatíveis ou com dados inválidos são recusados antes da importação.
 
-Earthy faz parte da família de projetos de [@allyxzs](https://github.com/allyxzs), criada para ajudar você a explorar, organizar e cuidar do que importa.
+A restauração **mescla** o backup ao caderno atual e ignora registros idênticos. O arquivo pode ter no máximo 10 MB e 50.000 observações. O CSV permanece disponível para compartilhar com planilhas; use JSON quando quiser preservar todos os campos do Earthy, inclusive favoritos.
+
+## Estrutura do projeto
+
+```text
+main.py          interface Tkinter, SQLite, atlas e descobertas
+earthy_tools.py  validação, exportação e importação de backups JSON
+assets/          logo e demonstrações visuais
+run.sh / run.bat atalhos para iniciar o app
+```
+
+## Privacidade e limitações
+
+O Earthy não envia registros para serviços externos. O mapa é uma visualização local de coordenadas, sem mapas base ou geocodificação. O banco SQLite não é sincronizado automaticamente entre computadores; transfira um backup JSON quando quiser levar seu caderno para outra máquina.
+
+Distribuído sob licença [MIT](LICENSE).
 
 <div align="center"><sub>🌱 Observe com atenção. A Terra sempre tem algo novo.</sub></div>
 
-<sub>As imagens da prévia usam registros fictícios apenas para ilustrar a interface.</sub>
+<sub>As prévias do README usam registros fictícios para ilustrar a interface.</sub>

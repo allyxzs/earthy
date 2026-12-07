@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import csv
+import math
 import sqlite3
 import tkinter as tk
 from datetime import date, datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
+from earthy_tools import export_backup, import_backup
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 COLORS = {
     "bg": "#121a18", "panel": "#1b2622", "panel2": "#23332c", "line": "#34483e",
     "ink": "#edf4e9", "muted": "#a0b3a5", "leaf": "#9bd4a7", "leaf2": "#619a72",
@@ -29,6 +31,7 @@ class EarthyApp:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.search_var = tk.StringVar()
         self.category_var = tk.StringVar(value="Todas as categorias")
+        self.favorites_only = tk.BooleanVar(value=False)
         self.status_var = tk.StringVar()
         self._init_db()
         self._configure_style()
@@ -56,6 +59,11 @@ class EarthyApp:
                 notes TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )""")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(observations)")}
+            if "is_favorite" not in columns:
+                db.execute("ALTER TABLE observations ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_earthy_observed_on ON observations(observed_on DESC)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_earthy_category ON observations(category)")
 
     def _configure_style(self):
         style = ttk.Style()
@@ -85,6 +93,8 @@ class EarthyApp:
         tk.Label(word, text="PLANET JOURNAL", bg=COLORS["bg"], fg=COLORS["leaf"], font=("TkDefaultFont", 8, "bold")).pack(anchor="w")
         tk.Label(top, text="Pequenos encontros. Um planeta inteiro.", bg=COLORS["bg"], fg=COLORS["muted"], font=("TkDefaultFont", 10)).pack(side="right", padx=18)
         self._button(top, "＋  Nova observação", self.new_observation, accent=True).pack(side="right", pady=21)
+        self._button(top, "◎  Atlas", self.open_atlas).pack(side="right", padx=7)
+        self._button(top, "▤  Descobertas", self.open_discoveries).pack(side="right", padx=7)
 
         main = tk.Frame(self.root, bg=COLORS["bg"]); main.pack(fill="both", expand=True, padx=28, pady=(7, 10))
         intro = tk.Frame(main, bg=COLORS["bg"]); intro.pack(fill="x", pady=(0, 17))
@@ -123,6 +133,7 @@ class EarthyApp:
         self.search_entry.configure(insertbackground=COLORS["leaf"])
         self.category_box = ttk.Combobox(tools, textvariable=self.category_var, values=["Todas as categorias"] + CATEGORIES, state="readonly", width=19, style="Earthy.TCombobox")
         self.category_box.pack(side="left")
+        self.favorites_only.trace_add("write", lambda *_: self.refresh())
 
         table_wrap = tk.Frame(self.records_panel, bg=COLORS["panel"]); table_wrap.pack(fill="both", expand=True, padx=12, pady=(0, 6))
         self.tree = ttk.Treeview(table_wrap, columns=("category", "habitat", "place", "date"), show="headings", style="Earthy.Treeview", selectmode="browse")
@@ -138,6 +149,10 @@ class EarthyApp:
         self.tree.bind("<<TreeviewSelect>>",self._selection_changed);self.tree.bind("<Double-1>",lambda _e:self.edit_selected())
         actions=tk.Frame(self.records_panel,bg=COLORS["panel"]);actions.pack(fill="x",padx=17,pady=(3,13))
         self._button(actions,"Editar",self.edit_selected).pack(side="left",padx=(0,6));self._button(actions,"Remover",self.delete_selected).pack(side="left")
+        self._button(actions,"♡ Favorito",self.toggle_favorite).pack(side="left",padx=(6,0))
+        tk.Checkbutton(actions,text="Só favoritos",variable=self.favorites_only,bg=COLORS["panel"],fg=COLORS["muted"],selectcolor=COLORS["panel2"],activebackground=COLORS["panel"],activeforeground=COLORS["ink"]).pack(side="left",padx=8)
+        self._button(actions,"Restaurar JSON",self.restore_json).pack(side="right",padx=(6,0))
+        self._button(actions,"Backup JSON",self.backup_json).pack(side="right",padx=(6,0))
         self._button(actions,"⇩  Exportar CSV",self.export_csv).pack(side="right")
 
     def _build_insights(self):
@@ -163,6 +178,7 @@ class EarthyApp:
         query=self.search_var.get().strip();category=self.category_var.get()
         sql="SELECT * FROM observations WHERE 1=1";args=[]
         if category!="Todas as categorias":sql+=" AND category=?";args.append(category)
+        if self.favorites_only.get():sql+=" AND is_favorite=1"
         if query:
             sql+=" AND (common_name LIKE ? OR habitat LIKE ? OR location LIKE ? OR notes LIKE ?)";args.extend([f"%{query}%"]*4)
         sql+=" ORDER BY observed_on DESC,id DESC"
@@ -171,7 +187,8 @@ class EarthyApp:
         self.tree.delete(*self.tree.get_children())
         for row in rows:
             icon=self._icon(row["category"])
-            self.tree.insert("","end",iid=str(row["id"]),text=f"{icon}  {row['common_name']}",values=(row["category"],row["habitat"],row["location"] or "—",self._format_date(row["observed_on"])),tags=(row["category"],))
+            marker="★ " if row["is_favorite"] else ""
+            self.tree.insert("","end",iid=str(row["id"]),text=f"{marker}{icon}  {row['common_name']}",values=(row["category"],row["habitat"],row["location"] or "—",self._format_date(row["observed_on"])),tags=(row["category"],))
         names={r["common_name"].strip().casefold() for r in all_rows if r["common_name"].strip()}
         habitats={r["habitat"] for r in all_rows if r["habitat"]}
         for label,value in zip(self.stat_values,(len(all_rows),len(names),len(habitats))):label.configure(text=str(value))
@@ -273,6 +290,70 @@ class EarthyApp:
         with self._db() as db:db.execute("DELETE FROM observations WHERE id=?",(entry_id,))
         self.refresh()
 
+    def toggle_favorite(self):
+        entry_id=self._selected_id()
+        if not entry_id:
+            messagebox.showinfo("Escolha um registro","Selecione uma observação para marcar como favorita.",parent=self.root);return
+        with self._db() as db:
+            db.execute("UPDATE observations SET is_favorite=CASE is_favorite WHEN 1 THEN 0 ELSE 1 END WHERE id=?",(entry_id,))
+        self.refresh()
+
+    def backup_json(self):
+        path=filedialog.asksaveasfilename(title="Salvar backup do Earthy",defaultextension=".json",filetypes=[("Backup JSON","*.json")],initialfile="earthy-backup.json",parent=self.root)
+        if not path:return
+        try:
+            with self._db() as db:count=export_backup(db,Path(path))
+            messagebox.showinfo("Backup concluído",f"{count} observações salvas em JSON.",parent=self.root)
+        except (OSError,ValueError,sqlite3.Error) as exc:messagebox.showerror("Falha no backup",str(exc),parent=self.root)
+
+    def restore_json(self):
+        path=filedialog.askopenfilename(title="Restaurar backup do Earthy",filetypes=[("Backup JSON","*.json")],parent=self.root)
+        if not path:return
+        if not messagebox.askyesno("Importar observações?","Os registros do backup serão adicionados ao seu caderno. Registros idênticos serão ignorados.",parent=self.root):return
+        try:
+            with self._db() as db:count=import_backup(db,Path(path))
+            self.refresh()
+            messagebox.showinfo("Importação concluída",f"{count} novas observações importadas.",parent=self.root)
+        except (OSError,ValueError,sqlite3.Error) as exc:messagebox.showerror("Backup inválido",str(exc),parent=self.root)
+
+    def open_atlas(self):
+        with self._db() as db:
+            rows=db.execute("SELECT common_name,category,location,latitude,longitude FROM observations WHERE latitude IS NOT NULL AND longitude IS NOT NULL ORDER BY observed_on DESC").fetchall()
+        win=tk.Toplevel(self.root);win.title("Earthy · Atlas de encontros");win.geometry("980x560");win.configure(bg=COLORS["bg"])
+        tk.Label(win,text="ATLAS DE ENCONTROS",bg=COLORS["bg"],fg=COLORS["leaf"],font=("TkDefaultFont",10,"bold")).pack(anchor="w",padx=25,pady=(20,4))
+        tk.Label(win,text=f"{len(rows)} registros com coordenadas · projeção esquemática latitude/longitude",bg=COLORS["bg"],fg=COLORS["muted"]).pack(anchor="w",padx=25)
+        canvas=tk.Canvas(win,bg=COLORS["panel"],highlightthickness=1,highlightbackground=COLORS["line"]);canvas.pack(fill="both",expand=True,padx=25,pady=20)
+        def redraw(_event=None):
+            canvas.delete("all");w=canvas.winfo_width();h=canvas.winfo_height();pad=35
+            for lon in range(-180,181,60):
+                x=pad+(lon+180)/360*(w-2*pad);canvas.create_line(x,pad,x,h-pad,fill=COLORS["line"]);canvas.create_text(x,h-14,text=f"{lon}°",fill=COLORS["muted"],font=("TkDefaultFont",8))
+            for lat in range(-90,91,30):
+                y=pad+(90-lat)/180*(h-2*pad);canvas.create_line(pad,y,w-pad,y,fill=COLORS["line"]);canvas.create_text(16,y,text=f"{lat}°",fill=COLORS["muted"],font=("TkDefaultFont",8))
+            for row in rows:
+                x=pad+(row["longitude"]+180)/360*(w-2*pad);y=pad+(90-row["latitude"])/180*(h-2*pad)
+                dot=canvas.create_oval(x-6,y-6,x+6,y+6,fill=COLORS["leaf"],outline=COLORS["ink"],width=1)
+                info=f"{row['common_name']} · {row['category']} · {row['location'] or 'sem local'}"
+                canvas.tag_bind(dot,"<Button-1>",lambda _e,text=info:messagebox.showinfo("Encontro no atlas",text,parent=win))
+            if not rows:canvas.create_text(w/2,h/2,text="Adicione coordenadas a uma observação para vê-la aqui.",fill=COLORS["muted"])
+        canvas.bind("<Configure>",redraw)
+
+    def open_discoveries(self):
+        with self._db() as db:
+            months=db.execute("SELECT substr(observed_on,1,7) AS month,COUNT(*) AS total FROM observations GROUP BY month ORDER BY month DESC LIMIT 6").fetchall()
+            places=db.execute("SELECT habitat,COUNT(*) AS total FROM observations GROUP BY habitat ORDER BY total DESC,habitat LIMIT 6").fetchall()
+            favorites=db.execute("SELECT COUNT(*) FROM observations WHERE is_favorite=1").fetchone()[0]
+        win=tk.Toplevel(self.root);win.title("Earthy · Descobertas");win.geometry("600x600");win.configure(bg=COLORS["bg"])
+        tk.Label(win,text="SEU CAMINHO PELO MUNDO VIVO",bg=COLORS["bg"],fg=COLORS["leaf"],font=("TkDefaultFont",10,"bold")).pack(anchor="w",padx=25,pady=(23,8))
+        tk.Label(win,text=f"{favorites} observações favoritas",bg=COLORS["bg"],fg=COLORS["gold"],font=("TkDefaultFont",16,"bold")).pack(anchor="w",padx=25)
+        for title,records in [("REGISTROS POR MÊS",months),("HABITATS MAIS VISITADOS",places)]:
+            tk.Label(win,text=title,bg=COLORS["bg"],fg=COLORS["muted"],font=("TkDefaultFont",9,"bold")).pack(anchor="w",padx=25,pady=(22,8))
+            for row in records:
+                label=row[0] or "Sem informação";total=row[1]
+                line=tk.Frame(win,bg=COLORS["panel"],padx=12,pady=5);line.pack(fill="x",padx=25,pady=2)
+                tk.Label(line,text=label,bg=COLORS["panel"],fg=COLORS["ink"]).pack(side="left")
+                tk.Label(line,text=str(total),bg=COLORS["panel"],fg=COLORS["leaf"],font=("TkDefaultFont",9,"bold")).pack(side="right")
+        if not months:tk.Label(win,text="Seu painel cresce conforme você registra novos encontros.",bg=COLORS["bg"],fg=COLORS["muted"]).pack(pady=15)
+
     def export_csv(self):
         path=filedialog.asksaveasfilename(title="Exportar caderno de campo",defaultextension=".csv",filetypes=[("Planilha CSV","*.csv")],initialfile="earthy-observacoes.csv",parent=self.root)
         if not path:return
@@ -290,3 +371,4 @@ def main():
 
 
 if __name__ == "__main__":main()
+
